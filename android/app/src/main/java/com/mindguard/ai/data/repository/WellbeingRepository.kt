@@ -2,6 +2,7 @@ package com.mindguard.ai.data.repository
 
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
+import com.mindguard.ai.data.model.AssessmentResult
 import com.mindguard.ai.data.model.DailyCheckIn
 import com.mindguard.ai.data.model.DigitalWellbeingMetric
 import com.mindguard.ai.data.model.Recommendation
@@ -17,13 +18,18 @@ interface WellbeingRepository {
     suspend fun getDigitalWellbeingHistory(userId: String, limit: Int = 7): Resource<List<DigitalWellbeingMetric>>
     suspend fun getPersonalizedRecommendations(
         latestCheckIn: DailyCheckIn?,
-        latestScreenTimeMinutes: Long
+        latestScreenTimeMinutes: Long,
+        latestAssessment: AssessmentResult? = null
     ): List<Recommendation>
 }
 
 class WellbeingRepositoryImpl(
-    private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance()
+    firestore: FirebaseFirestore? = null
 ) : WellbeingRepository {
+
+    private val firestore: FirebaseFirestore by lazy {
+        firestore ?: FirebaseFirestore.getInstance()
+    }
 
     override suspend fun saveDailyCheckIn(checkIn: DailyCheckIn): Resource<Unit> {
         return try {
@@ -97,9 +103,24 @@ class WellbeingRepositoryImpl(
 
     override suspend fun getPersonalizedRecommendations(
         latestCheckIn: DailyCheckIn?,
-        latestScreenTimeMinutes: Long
+        latestScreenTimeMinutes: Long,
+        latestAssessment: AssessmentResult?
     ): List<Recommendation> {
         val recommendations = mutableListOf<Recommendation>()
+
+        // 0. High Risk Assessment Priority Heuristic
+        if (latestAssessment != null && latestAssessment.riskLevel.uppercase() == "HIGH") {
+            recommendations.add(
+                Recommendation(
+                    id = "rec_high_risk_support",
+                    title = "Connect with a Care Specialist",
+                    description = "Your recent screening indicates elevated stress or distress. Speaking with a certified counselor can provide valuable support.",
+                    category = "Professional Care",
+                    actionType = "BOOKING",
+                    iconName = "ic_doctor"
+                )
+            )
+        }
 
         // 1. Stress Heuristic
         if (latestCheckIn != null && latestCheckIn.stressRating >= 4) {

@@ -8,13 +8,13 @@ const db = admin.firestore();
  */
 exports.cleanupExpiredSlots = functions.pubsub
   .schedule("every 24 hours")
-  .onRun(async (context) => {
-    const now = new Date();
+  .onRun(async () => {
+    const nowMs = Date.now();
 
     const snapshot = await db
       .collection("availability")
       .where("status", "==", "available")
-      .where("startTime", "<", now)
+      .where("startTime", "<", nowMs)
       .get();
 
     if (snapshot.empty) {
@@ -25,7 +25,7 @@ exports.cleanupExpiredSlots = functions.pubsub
     snapshot.forEach((doc) => {
       batch.update(doc.ref, {
         status: "expired",
-        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        updatedAt: nowMs,
       });
     });
 

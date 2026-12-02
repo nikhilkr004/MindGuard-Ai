@@ -70,8 +70,10 @@ class ProfessionalDetailFragment : Fragment() {
             adapter = slotAdapter
         }
 
-        val professionalId = arguments?.getString("professionalId") ?: "prof_01"
-        viewModel.loadProfessionalDetail(professionalId)
+        val professionalId = arguments?.getString("professionalId").orEmpty()
+        if (professionalId.isNotBlank()) {
+            viewModel.loadProfessionalDetail(professionalId)
+        }
 
         viewModel.selectedProfessional.observe(viewLifecycleOwner) { resource ->
             if (resource is Resource.Success) {
@@ -79,11 +81,12 @@ class ProfessionalDetailFragment : Fragment() {
                 currentProfessional = prof
                 tvName.text = prof.name
                 ivVerified.visibility = if (prof.isVerified) View.VISIBLE else View.GONE
-                tvTitle.text = prof.title
+                val verificationTag = if (prof.isVerified) "Verified" else "Verification Pending"
+                tvTitle.text = "${prof.title} • $verificationTag"
                 tvQualifications.text = prof.qualifications
-                tvExperience.text = "${prof.experienceYears}+ Years"
-                tvRating.text = "★ ${prof.rating} (${prof.reviewCount})"
-                tvFee.text = "₹${prof.consultationFee.toInt()}"
+                tvExperience.text = if (prof.experienceYears > 0) "${prof.experienceYears}+ Years" else "New"
+                tvRating.text = if (prof.reviewCount > 0) "★ ${prof.rating} (${prof.reviewCount})" else "New"
+                tvFee.text = if (prof.consultationFee > 0) "₹${prof.consultationFee.toInt()}" else "TBD"
                 tvBio.text = prof.bio
                 tvLanguages.text = "🗣 Languages: ${prof.languages.joinToString(", ")}"
             }

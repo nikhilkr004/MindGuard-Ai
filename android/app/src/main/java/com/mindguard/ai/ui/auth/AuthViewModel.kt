@@ -45,9 +45,20 @@ class AuthViewModel(private val authRepository: AuthRepository) : ViewModel() {
         }
     }
 
-    fun register(name: String, email: String, pass: String, confirmPass: String, role: UserRole) {
+    fun register(
+        name: String,
+        email: String,
+        pass: String,
+        confirmPass: String,
+        role: UserRole,
+        specialty: String? = null
+    ) {
         if (name.isBlank() || email.isBlank() || pass.isBlank()) {
             _authState.value = Resource.Error("All fields are required")
+            return
+        }
+        if (role == UserRole.PROFESSIONAL && specialty.isNullOrBlank()) {
+            _authState.value = Resource.Error("Please enter your clinical specialization")
             return
         }
         if (pass != confirmPass) {
@@ -61,7 +72,11 @@ class AuthViewModel(private val authRepository: AuthRepository) : ViewModel() {
 
         _authState.value = Resource.Loading
         viewModelScope.launch {
-            val result = authRepository.registerWithEmail(email.trim(), pass, name.trim(), role)
+            val result = if (specialty != null) {
+                authRepository.registerWithEmail(email.trim(), pass, name.trim(), role, specialty.trim())
+            } else {
+                authRepository.registerWithEmail(email.trim(), pass, name.trim(), role)
+            }
             _authState.value = result
         }
     }

@@ -1,54 +1,184 @@
+// Synchronized with firebase/firestore.rules (canonical source configured in firebase/firebase.json)
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // User profile access: authenticated users can read/write their own document
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && request.auth.token.role == 'admin';
+    }
+
+    function isSessionParticipant(data) {
+      return data.userId == request.auth.uid ||
+             data.patientId == request.auth.uid ||
+             data.professionalId == request.auth.uid;
+    }
+
     match /users/{userId} {
-      allow read: if request.auth != null;
-      allow write: if request.auth != null && request.auth.uid == userId;
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) &&
+                       request.resource.data.uid == request.auth.uid &&
+                       (request.resource.data.role in ['USER', 'PROFESSIONAL']);
+      allow update: if isOwner(userId) &&
+                       request.resource.data.role == resource.data.role;
+      allow delete: if false;
     }
-    
-    // Assessment results: authenticated users can read/write their own assessments
+
     match /assessments/{assessmentId} {
-      allow read, write: if request.auth != null && (
-        resource == null || resource.data.userId == request.auth.uid || request.resource.data.userId == request.auth.uid
+      allow read: if isAuthenticated() && (
+        resource == null ||
+        resource.data.userId == request.auth.uid ||
+        isAdmin()
       );
+      allow create: if isAuthenticated() &&
+                       request.resource.data.userId == request.auth.uid;
+      allow update, delete: if false;
     }
-    
-    // Professionals directory: all authenticated users can read, only owner can write
-    match /professionals/{professionalId} {
-      allow read: if request.auth != null;
-      allow write: if request.auth != null && request.auth.uid == professionalId;
-    }
-    
-    // Appointments
-    match /appointments/{appointmentId} {
-      allow read, write: if request.auth != null && (
-        resource == null || 
-        resource.data.userId == request.auth.uid || 
-        resource.data.professionalId == request.auth.uid ||
-        request.resource.data.userId == request.auth.uid
+
+    match /daily_checkins/{checkinId} {
+      allow read: if isAuthenticated() && (
+        resource == null || resource.data.userId == request.auth.uid || isAdmin()
       );
+      allow create: if isAuthenticated() &&
+                       request.resource.data.userId == request.auth.uid;
+      allow update: if isAuthenticated() &&
+                       resource.data.userId == request.auth.uid &&
+                       request.resource.data.userId == request.auth.uid;
+      allow delete: if false;
     }
-    
-    // Consultation sessions & chat messages
-    match /consultations/{sessionId} {
-      allow read, write: if request.auth != null && (
-        resource == null || 
-        resource.data.userId == request.auth.uid || 
-        resource.data.professionalId == request.auth.uid ||
-        request.resource.data.userId == request.auth.uid
+
+    match /digital_wellbeing/{recordId} {
+      allow read: if isAuthenticated() && (
+        resource == null || resource.data.userId == request.auth.uid || isAdmin()
       );
-      
-      match /messages/{messageId} {
-        allow read, write: if request.auth != null;
+      allow create: if isAuthenticated() &&
+                       request.resource.data.userId == request.auth.uid;
+      allow update: if isAuthenticated() &&
+                       resource.data.userId == request.auth.uid &&
+                       request.resource.data.userId == request.auth.uid;
+      allow delete: if false;
+    }
+
+    match /questionnaires/{questionnaireId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+
+      match /questions/{questionId} {
+        allow read: if isAuthenticated();
+        allow write: if isAdmin();
       }
     }
-    
-    // Recommendations
-    match /recommendations/{recommendationId} {
-      allow read: if request.auth != null;
-      allow write: if request.auth != null;
+
+    match /professionals/{professionalId} {
+      allow read: if isAuthenticated();
+      allow create: if isOwner(professionalId) &&
+                       request.resource.data.professionalId == request.auth.uid &&
+                       request.resource.data.isVerified == false;
+      allow update: if isAdmin() || (
+        isOwner(professionalId) &&
+        request.resource.data.professionalId == resource.data.professionalId &&
+        request.resource.data.isVerified == resource.data.isVerified
+      );
+      allow delete: if isAdmin();
+    }
+
+    match /availability/{slotId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() &&
+                       request.resource.data.professionalId == request.auth.uid;
+      allow delete: if isAuthenticated() &&
+                       (resource.data.professionalId == request.auth.uid || isAdmin());
+      allow update: if isAuthenticated() && (
+        isAdmin() ||
+        resource.data.professionalId == request.auth.uid ||
+        (
+          resource.data.isBooked == false &&
+          request.resource.data.isBooked == true &&
+          request.resource.data.bookedByUserId == request.auth.uid &&
+          request.resource.data.professionalId == resource.data.professionalId
+        ) ||
+        (
+          resource.data.isBooked == true &&
+          resource.data.bookedByUserId == request.auth.uid &&
+          request.resource.data.isBooked == false &&
+          request.resource.data.bookedByUserId == null &&
+          request.resource.data.professionalId == resource.data.professionalId
+        )
+      );
+    }
+
+    match /appointments/{appointmentId} {
+      allow get: if isAuthenticated() && (
+        resource == null ||
+        resource.data.userId == request.auth.uid ||
+        resource.data.professionalId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isAuthenticated() && (
+        resource.data.userId == request.auth.uid ||
+        resource.data.professionalId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isAuthenticated() &&
+                       request.resource.data.userId == request.auth.uid &&
+                       request.resource.data.professionalId != request.auth.uid &&
+                       request.resource.data.status == 'PENDING';
+      allow update: if isAuthenticated() && (
+        isAdmin() ||
+        (
+          (resource.data.userId == request.auth.uid || resource.data.professionalId == request.auth.uid) &&
+          request.resource.data.userId == resource.data.userId &&
+          request.resource.data.professionalId == resource.data.professionalId &&
+          (
+            request.resource.data.status != 'CONFIRMED' ||
+            resource.data.professionalId == request.auth.uid
+          )
+        )
+      );
+      allow delete: if false;
+    }
+
+    match /consultation_sessions/{sessionId} {
+      allow get: if isAuthenticated() && (
+        resource == null || isSessionParticipant(resource.data) || isAdmin()
+      );
+      allow list: if isAuthenticated() && (
+        isSessionParticipant(resource.data) || isAdmin()
+      );
+      allow create: if isAuthenticated() && isSessionParticipant(request.resource.data);
+      allow update: if isAuthenticated() && (
+        isAdmin() || (
+          isSessionParticipant(resource.data) &&
+          request.resource.data.userId == resource.data.userId &&
+          request.resource.data.professionalId == resource.data.professionalId
+        )
+      );
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow read: if isAuthenticated() &&
+                       isSessionParticipant(get(/databases/$(database)/documents/consultation_sessions/$(sessionId)).data);
+        allow create: if isAuthenticated() &&
+                         isSessionParticipant(get(/databases/$(database)/documents/consultation_sessions/$(sessionId)).data) &&
+                         request.resource.data.senderId == request.auth.uid;
+        allow update, delete: if false;
+      }
+    }
+
+    match /audit_logs/{auditId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /app_config/{configId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
     }
   }
 }

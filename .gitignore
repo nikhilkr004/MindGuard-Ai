@@ -3,6 +3,7 @@
 .vscode/
 *.iml
 .DS_Store
+hs_err_pid*.log
 
 # Python
 __pycache__/

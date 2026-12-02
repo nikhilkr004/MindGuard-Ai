@@ -4,6 +4,7 @@ enum class AppointmentStatus {
     PENDING,
     CONFIRMED,
     CANCELLED,
+    DECLINED,
     COMPLETED
 }
 
@@ -22,22 +23,49 @@ data class Appointment(
     val professionalTitle: String = "",
     val slotId: String = "",
     val scheduledTime: Long = 0L,
+    val endTime: Long = 0L,
     val mode: ConsultationMode = ConsultationMode.VIDEO,
-    val status: AppointmentStatus = AppointmentStatus.CONFIRMED,
+    val status: AppointmentStatus = AppointmentStatus.PENDING,
     val notes: String? = null,
-    val createdAt: Long = System.currentTimeMillis()
-)
+    val statusReason: String? = null,
+    val callOutcome: String? = null,
+    val callStartedAt: Long? = null,
+    val callEndedAt: Long? = null,
+    val callDurationSeconds: Long = 0L,
+    val consultationSummary: String? = null,
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis()
+) : java.io.Serializable
+
+enum class CallStatus {
+    IDLE,
+    CALLING,
+    RINGING,
+    CONNECTED,
+    DECLINED,
+    ENDED
+}
 
 data class ConsultationSession(
     val sessionId: String = "",
     val appointmentId: String = "",
     val userId: String = "",
+    val userName: String = "",
     val professionalId: String = "",
+    val professionalName: String = "",
+    val professionalTitle: String = "",
     val mode: ConsultationMode = ConsultationMode.VIDEO,
-    val status: String = "SCHEDULED",  // SCHEDULED, ACTIVE, ENDED
+    val status: String = "SCHEDULED",  // SCHEDULED, ACTIVE, ENDED, CANCELLED, DECLINED
+    val callStatus: String = "IDLE",   // IDLE, CALLING, RINGING, CONNECTED, DECLINED, ENDED
+    val callOutcome: String? = null,   // COMPLETED, DECLINED, MISSED, CANCELLED, FAILED
+    val zegoRoomId: String? = null,
+    val callerId: String? = null,
+    val callerName: String? = null,
+    val receiverId: String? = null,
     val startedAt: Long? = null,
     val endedAt: Long? = null,
-    val jioRoomId: String? = null,
+    val durationSeconds: Long = 0L,
+    val summaryNotes: String? = null,
     val createdAt: Long = System.currentTimeMillis()
 )
 

@@ -48,10 +48,11 @@ class AssessmentRepositoryImpl(
             // 2. Run on-device ONNX Random Forest inference
             val prediction = modelManager.runInference(featureVector)
 
+            val effectiveUid = if (userId.isNotBlank()) userId else com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
             val assessmentId = UUID.randomUUID().toString()
             val result = AssessmentResult(
                 assessmentId = assessmentId,
-                userId = userId,
+                userId = effectiveUid,
                 riskLevel = prediction.riskLevel.name,
                 overallScore = prediction.confidence,
                 categoryScores = categoryScores,
@@ -61,10 +62,18 @@ class AssessmentRepositoryImpl(
                 questionnaireVersion = "Q-V1"
             )
 
-            // 3. Persist to Firestore asynchronously / gracefully
-            if (userId.isNotBlank()) {
+            // 3. Persist to Firestore: assessments/{assessmentId} and update user profile
+            if (effectiveUid.isNotBlank()) {
                 try {
                     firestore.collection("assessments").document(assessmentId).set(result.toMap(), SetOptions.merge()).await()
+                    firestore.collection("users").document(effectiveUid).set(
+                        mapOf(
+                            "latestAssessmentId" to assessmentId,
+                            "latestRiskLevel" to prediction.riskLevel.name,
+                            "lastAssessmentTimestamp" to System.currentTimeMillis()
+                        ),
+                        SetOptions.merge()
+                    ).await()
                 } catch (e: Exception) {
                     // Non-fatal: Allow user to view on-device calculated result even if Firestore rules or offline
                 }

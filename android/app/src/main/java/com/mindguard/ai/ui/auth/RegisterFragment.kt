@@ -41,7 +41,12 @@ class RegisterFragment : Fragment() {
             val name = binding.etFullName.text?.toString().orEmpty().trim()
             val email = binding.etRegisterEmail.text?.toString().orEmpty().trim()
             val pass = binding.etRegisterPassword.text?.toString().orEmpty()
-            viewModel.register(name, email, pass, pass, selectedRole)
+            val specialty = if (selectedRole == UserRole.PROFESSIONAL) {
+                binding.etSpecialty.text?.toString()?.trim()
+            } else {
+                null
+            }
+            viewModel.register(name, email, pass, pass, selectedRole, specialty)
         }
 
         binding.btnGoToLogin.setOnClickListener {

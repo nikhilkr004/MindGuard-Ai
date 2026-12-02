@@ -23,10 +23,15 @@ interface AppContainer {
     val professionalRepository: ProfessionalRepository
     val appointmentRepository: AppointmentRepository
     val consultationRepository: ConsultationRepository
+    val zegoCallManager: com.mindguard.ai.consultation.zego.ZegoCallManager
     val modelManager: ModelManager
 }
 
 class DefaultAppContainer(private val context: Context) : AppContainer {
+
+    override val zegoCallManager: com.mindguard.ai.consultation.zego.ZegoCallManager by lazy {
+        com.mindguard.ai.consultation.zego.ZegoCallManager(context)
+    }
 
     override val modelManager: ModelManager by lazy {
         ModelManager.getInstance(context)

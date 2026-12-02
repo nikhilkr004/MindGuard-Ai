@@ -13,6 +13,8 @@ import com.mindguard.ai.MindGuardApp
 import com.mindguard.ai.R
 import com.mindguard.ai.databinding.FragmentSplashBinding
 
+import com.mindguard.ai.data.model.UserRole
+
 class SplashFragment : Fragment() {
 
     private var _binding: FragmentSplashBinding? = null
@@ -34,7 +36,11 @@ class SplashFragment : Fragment() {
             if (viewModel.isUserLoggedIn) {
                 viewModel.checkCurrentUser { user ->
                     if (user != null && user.consentAccepted) {
-                        findNavController().navigate(R.id.action_splash_to_home)
+                        if (user.getUserRole() == UserRole.PROFESSIONAL) {
+                            findNavController().navigate(R.id.action_splash_to_professionalHome)
+                        } else {
+                            findNavController().navigate(R.id.action_splash_to_home)
+                        }
                     } else if (user != null && !user.consentAccepted) {
                         findNavController().navigate(R.id.action_splash_to_consent)
                     } else {

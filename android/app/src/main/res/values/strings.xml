@@ -4,10 +4,13 @@
 
     <!-- Bottom Navigation -->
     <string name="nav_home">Home</string>
+    <string name="nav_search">Search</string>
     <string name="nav_assess">Assess</string>
+    <string name="nav_calm">Calm</string>
     <string name="nav_wellbeing">Wellbeing</string>
     <string name="nav_professionals">Professionals</string>
-    <string name="nav_appointments">Appointments</string>
+    <string name="nav_appointments">Consult</string>
+    <string name="nav_profile">Profile</string>
 
     <!-- General Actions -->
     <string name="action_next">Next</string>

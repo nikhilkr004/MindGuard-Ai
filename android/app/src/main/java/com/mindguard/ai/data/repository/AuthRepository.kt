@@ -16,9 +16,16 @@ interface AuthRepository {
     val currentUserId: String?
     val isUserLoggedIn: Boolean
     fun getAuthStateFlow(): Flow<User?>
-    suspend fun registerWithEmail(email: String, pass: String, name: String, role: UserRole = UserRole.USER): Resource<User>
+    suspend fun registerWithEmail(
+        email: String,
+        pass: String,
+        name: String,
+        role: UserRole = UserRole.USER,
+        specialty: String? = null
+    ): Resource<User>
     suspend fun loginWithEmail(email: String, pass: String): Resource<User>
     suspend fun getCurrentUserProfile(): Resource<User>
+    suspend fun updateDisplayName(newName: String): Resource<Unit>
     suspend fun acceptConsent(): Resource<Unit>
     suspend fun sendPasswordReset(email: String): Resource<Unit>
     suspend fun updateFcmToken(token: String): Resource<Unit>
@@ -37,10 +44,13 @@ class AuthRepositoryImpl(
         get() = auth.currentUser != null
 
     override fun getAuthStateFlow(): Flow<User?> = callbackFlow {
+        var profileListener: com.google.firebase.firestore.ListenerRegistration? = null
         val authListener = FirebaseAuth.AuthStateListener { firebaseAuth ->
+            profileListener?.remove()
+            profileListener = null
             val firebaseUser = firebaseAuth.currentUser
             if (firebaseUser != null) {
-                val listenerRegistration = firestore.collection("users").document(firebaseUser.uid)
+                profileListener = firestore.collection("users").document(firebaseUser.uid)
                     .addSnapshotListener { snapshot, _ ->
                         val user = if (snapshot != null && snapshot.exists()) {
                             snapshot.toObject(User::class.java) ?: parseUserFromDoc(snapshot, firebaseUser.uid)
@@ -58,11 +68,21 @@ class AuthRepositoryImpl(
             }
         }
         auth.addAuthStateListener(authListener)
-        awaitClose { auth.removeAuthStateListener(authListener) }
+        awaitClose {
+            profileListener?.remove()
+            auth.removeAuthStateListener(authListener)
+        }
     }
 
-    override suspend fun registerWithEmail(email: String, pass: String, name: String, role: UserRole): Resource<User> {
+    override suspend fun registerWithEmail(
+        email: String,
+        pass: String,
+        name: String,
+        role: UserRole,
+        specialty: String?
+    ): Resource<User> {
         return try {
+            val safeRole = if (role == UserRole.ADMIN) UserRole.USER else role
             val authResult = auth.createUserWithEmailAndPassword(email.trim(), pass).await()
             val firebaseUser = authResult.user ?: throw IllegalStateException("User creation failed: Null UID")
             val uid = firebaseUser.uid
@@ -73,7 +93,7 @@ class AuthRepositoryImpl(
                     .setDisplayName(name.trim())
                     .build()
                 firebaseUser.updateProfile(profileUpdate).await()
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 // Non-fatal
             }
 
@@ -82,7 +102,7 @@ class AuthRepositoryImpl(
                 uid = uid,
                 email = email.trim(),
                 displayName = name.trim(),
-                role = role.name,
+                role = safeRole.name,
                 consentAccepted = false,
                 consentAcceptedAt = null,
                 createdAt = System.currentTimeMillis(),
@@ -92,29 +112,27 @@ class AuthRepositoryImpl(
             
             firestore.collection("users").document(uid).set(user.toMap(), SetOptions.merge()).await()
 
-            // 3. If role is PROFESSIONAL, persist in Firestore: professionals/{uid}
-            if (role == UserRole.PROFESSIONAL) {
+            // 3. If role is PROFESSIONAL, persist pending verification profile in professionals/{uid}
+            if (safeRole == UserRole.PROFESSIONAL) {
+                val effectiveSpecialty = specialty?.trim()?.ifBlank { null } ?: "General Mental Health & Telehealth"
                 val professionalMap = hashMapOf<String, Any?>(
                     "professionalId" to uid,
                     "name" to name.trim(),
-                    "title" to "Licensed Practitioner",
-                    "qualifications" to "Credentials Pending Verification",
-                    "specialty" to "General Mental Health",
+                    "title" to "Mental Health Practitioner",
+                    "qualifications" to "Pending Credential Verification",
+                    "specialty" to effectiveSpecialty,
                     "experienceYears" to 0,
-                    "bio" to "",
+                    "bio" to "Registered mental health practitioner on MindGuard AI.",
                     "languages" to listOf("English"),
                     "photoUrl" to "",
-                    "rating" to 5.0,
+                    "rating" to 0.0,
                     "reviewCount" to 0,
                     "isVerified" to false,
+                    "status" to "pending",
                     "consultationFee" to 0.0,
                     "createdAt" to System.currentTimeMillis()
                 )
-                try {
-                    firestore.collection("professionals").document(uid).set(professionalMap, SetOptions.merge()).await()
-                } catch (e: Exception) {
-                    // Non-fatal
-                }
+                firestore.collection("professionals").document(uid).set(professionalMap, SetOptions.merge()).await()
             }
             
             Resource.Success(user)
@@ -185,6 +203,21 @@ class AuthRepositoryImpl(
         }
     }
 
+    override suspend fun updateDisplayName(newName: String): Resource<Unit> {
+        val firebaseUser = auth.currentUser ?: return Resource.Error("User is not authenticated")
+        val trimmed = newName.trim()
+        if (trimmed.isBlank()) return Resource.Error("Name cannot be empty")
+        return try {
+            val profileUpdate = UserProfileChangeRequest.Builder().setDisplayName(trimmed).build()
+            firebaseUser.updateProfile(profileUpdate).await()
+            firestore.collection("users").document(firebaseUser.uid)
+                .set(mapOf("displayName" to trimmed), SetOptions.merge()).await()
+            Resource.Success(Unit)
+        } catch (e: Exception) {
+            Resource.Error(e.localizedMessage ?: "Failed to update profile", e)
+        }
+    }
+
     override suspend fun acceptConsent(): Resource<Unit> {
         val uid = currentUserId ?: return Resource.Error("User is not authenticated")
         return try {
@@ -195,7 +228,7 @@ class AuthRepositoryImpl(
             firestore.collection("users").document(uid).set(consentUpdate, SetOptions.merge()).await()
             Resource.Success(Unit)
         } catch (e: Exception) {
-            Resource.Success(Unit)
+            Resource.Error(e.localizedMessage ?: "Failed to record informed consent", e)
         }
     }
 

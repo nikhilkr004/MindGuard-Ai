@@ -18,6 +18,6 @@
         <item name="android:statusBarColor">@color/background_light</item>
         <item name="android:navigationBarColor">@color/background_light</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="o_mr1">false</item>
     </style>
 </resources>

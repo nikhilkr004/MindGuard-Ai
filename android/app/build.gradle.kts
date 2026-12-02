@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -7,6 +9,18 @@ plugins {
 android {
     namespace = "com.mindguard.ai"
     compileSdk = 34
+
+    val localProperties = Properties()
+    val localPropertiesFile = rootProject.file("local.properties")
+    if (localPropertiesFile.exists()) {
+        localPropertiesFile.inputStream().use { localProperties.load(it) }
+    }
+    val zegoAppId = localProperties.getProperty("zego.appId")
+        ?: System.getenv("ZEGO_APP_ID")
+        ?: "0"
+    val zegoAppSign = localProperties.getProperty("zego.appSign")
+        ?: System.getenv("ZEGO_APP_SIGN")
+        ?: ""
 
     defaultConfig {
         applicationId = "com.mindguard.ai"
@@ -19,6 +33,9 @@ android {
         vectorDrawables {
             useSupportLibrary = true
         }
+
+        buildConfigField("long", "ZEGO_APP_ID", "${zegoAppId}L")
+        buildConfigField("String", "ZEGO_APP_SIGN", "\"$zegoAppSign\"")
     }
 
     buildTypes {
@@ -39,6 +56,7 @@ android {
     }
     buildFeatures {
         viewBinding = true
+        buildConfig = true
     }
 }
 
@@ -78,11 +96,15 @@ dependencies {
     // ONNX Runtime for Local Machine Learning Inference
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.17.0")
 
+    // ZegoCloud Live Video & Audio RTC SDK
+    implementation("im.zego:express-video:3.14.0")
+
 
     // Testing
     testImplementation("junit:junit:4.13.2")
     testImplementation("io.mockk:mockk:1.13.9")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.0")
+    testImplementation("androidx.arch.core:core-testing:2.2.0")
     androidTestImplementation("androidx.test.ext:junit:1.1.5")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.5.1")
 }

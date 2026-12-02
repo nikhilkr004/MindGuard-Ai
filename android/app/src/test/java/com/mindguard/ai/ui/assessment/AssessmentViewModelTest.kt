@@ -39,8 +39,8 @@ class AssessmentViewModelTest {
     private lateinit var viewModel: AssessmentViewModel
 
     private val mockQuestionsCategory1 = listOf(
-        Question(id = "mood_1", category = "mood", text = "Q1", weight = 1.0f),
-        Question(id = "mood_2", category = "mood", text = "Q2", weight = 1.0f)
+        Question(id = "mood_1", category = "mood", text = "Q1"),
+        Question(id = "mood_2", category = "mood", text = "Q2")
     )
 
     private val mockCategories = listOf(
@@ -54,7 +54,7 @@ class AssessmentViewModelTest {
             type = CategoryType.ANXIETY,
             title = "Anxiety",
             description = "Anxiety desc",
-            questions = listOf(Question(id = "anx_1", category = "anxiety", text = "Q3", weight = 1.0f))
+            questions = listOf(Question(id = "anx_1", category = "anxiety", text = "Q3"))
         )
     )
 

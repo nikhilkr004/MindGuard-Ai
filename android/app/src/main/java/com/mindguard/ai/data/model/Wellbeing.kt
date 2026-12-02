@@ -19,5 +19,6 @@ data class DigitalWellbeingMetric(
     val longestSessionMinutes: Long = 0L,
     val unlocksCount: Int = 0,
     val appCategoryBreakdown: Map<String, Long> = emptyMap(),
+    val isEstimatedSample: Boolean = false,
     val timestamp: Long = System.currentTimeMillis()
 )

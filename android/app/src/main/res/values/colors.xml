@@ -7,10 +7,12 @@
     <color name="primary_container">#2C1F24</color>
 
     <!-- Backgrounds & Surfaces (Dark Navy / Charcoal / Slate) -->
+    <color name="background">#191921</color>
     <color name="background_light">#191921</color>
     <color name="surface_light">#1E212A</color>
     <color name="surface_2">#242732</color>
     <color name="surface_variant">#242732</color>
+    <color name="white">#FFFFFF</color>
 
     <!-- Borders & Dividers (Soft Gray) -->
     <color name="card_border">#35383F</color>

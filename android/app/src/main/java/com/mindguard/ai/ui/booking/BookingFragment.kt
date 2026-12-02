@@ -50,7 +50,6 @@ class BookingFragment : Fragment() {
         val tvProfName: TextView = view.findViewById(R.id.tvBookingProfName)
         val tvProfTitle: TextView = view.findViewById(R.id.tvBookingProfTitle)
         val tvSlotTime: TextView = view.findViewById(R.id.tvBookingSlotTime)
-        val rgMode: RadioGroup = view.findViewById(R.id.rgConsultationMode)
         val rbVideo: RadioButton = view.findViewById(R.id.rbModeVideo)
         val rbAudio: RadioButton = view.findViewById(R.id.rbModeAudio)
         val rbChat: RadioButton = view.findViewById(R.id.rbModeChat)
@@ -65,12 +64,11 @@ class BookingFragment : Fragment() {
             findNavController().navigateUp()
         }
 
-        val profId = arguments?.getString("professionalId") ?: "prof_01"
-        val profName = arguments?.getString("professionalName") ?: "Dr. Ananya Sharma"
-        val profTitle = arguments?.getString("professionalTitle") ?: "Clinical Psychologist"
-        val slotId = arguments?.getString("slotId") ?: "slot_01"
+        val profId = arguments?.getString("professionalId").orEmpty()
+        val profName = arguments?.getString("professionalName") ?: "Practitioner"
+        val profTitle = arguments?.getString("professionalTitle") ?: "Clinical Specialist"
+        val slotId = arguments?.getString("slotId").orEmpty()
         val startTime = arguments?.getLong("startTime") ?: System.currentTimeMillis()
-        val endTime = arguments?.getLong("endTime") ?: (System.currentTimeMillis() + 45 * 60 * 1000L)
 
         tvProfName.text = profName
         tvProfTitle.text = profTitle
@@ -121,8 +119,8 @@ class BookingFragment : Fragment() {
                         "appointmentId" to resource.data,
                         "professionalName" to profName,
                         "consultationMode" to when (selectedMode) {
-                            ConsultationMode.VIDEO -> "JioCloud HD Video"
-                            ConsultationMode.AUDIO -> "JioCloud Voice Call"
+                            ConsultationMode.VIDEO -> "ZegoCloud HD Video"
+                            ConsultationMode.AUDIO -> "ZegoCloud Voice Call"
                             ConsultationMode.CHAT -> "Realtime 1-on-1 Chat"
                         },
                         "scheduledTime" to dateFormat.format(Date(startTime))
@@ -133,7 +131,7 @@ class BookingFragment : Fragment() {
                     btnConfirm.isEnabled = true
                     btnConfirm.text = "Confirm & Book Appointment"
                     progressBooking.visibility = View.GONE
-                    Toast.makeText(requireContext(), resource.message ?: "Booking failed. Please try another slot.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(requireContext(), resource.message, Toast.LENGTH_LONG).show()
                 }
             }
         }

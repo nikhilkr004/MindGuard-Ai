@@ -27,17 +27,22 @@ class BookingConfirmationFragment : Fragment() {
         val tvProfName: TextView = view.findViewById(R.id.tvConfirmedProfName)
         val tvMode: TextView = view.findViewById(R.id.tvConfirmedMode)
         val tvTime: TextView = view.findViewById(R.id.tvConfirmedTime)
+        val btnViewAppointments: MaterialButton = view.findViewById(R.id.btnViewAppointments)
         val btnReturnHome: MaterialButton = view.findViewById(R.id.btnReturnHome)
 
-        val apptId = arguments?.getString("appointmentId") ?: "#APT-94812"
-        val profName = arguments?.getString("professionalName") ?: "Dr. Ananya Sharma"
-        val mode = arguments?.getString("consultationMode") ?: "JioCloud HD Video"
-        val scheduledTime = arguments?.getString("scheduledTime") ?: "Tomorrow, 10:00 AM"
+        val apptId = arguments?.getString("appointmentId").orEmpty()
+        val profName = arguments?.getString("professionalName") ?: "Practitioner"
+        val mode = arguments?.getString("consultationMode") ?: "ZegoCloud HD Video"
+        val scheduledTime = arguments?.getString("scheduledTime") ?: "Upcoming"
 
         tvApptId.text = apptId
         tvProfName.text = profName
         tvMode.text = mode
         tvTime.text = scheduledTime
+
+        btnViewAppointments.setOnClickListener {
+            findNavController().navigate(R.id.action_confirmation_to_appointments)
+        }
 
         btnReturnHome.setOnClickListener {
             findNavController().navigate(R.id.action_confirmation_to_home)

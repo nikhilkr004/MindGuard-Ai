@@ -39,17 +39,14 @@ class ProfessionalsViewModel(
             _professionals.value = Resource.Loading
             when (val result = professionalRepository.getProfessionals(specialty, language)) {
                 is Resource.Success -> {
-                    val list = if (result.data.isEmpty()) getSampleProfessionals() else result.data
-                    allProfessionalsList = list
+                    allProfessionalsList = result.data
                     applyFilters()
-                    _professionals.value = Resource.Success(list)
+                    _professionals.value = Resource.Success(result.data)
                 }
                 is Resource.Error -> {
-                    // Fallback to sample data for offline / preview
-                    val sampleList = getSampleProfessionals()
-                    allProfessionalsList = sampleList
+                    allProfessionalsList = emptyList()
                     applyFilters()
-                    _professionals.value = Resource.Success(sampleList)
+                    _professionals.value = Resource.Error(result.message)
                 }
                 is Resource.Loading -> {
                     _professionals.value = Resource.Loading
@@ -102,91 +99,18 @@ class ProfessionalsViewModel(
                 _selectedProfessional.value = professionalRepository.getProfessionalById(professionalId)
             }
 
-            // Load slots
+            // Load real slots from Firestore availability collection
             when (val slotRes = professionalRepository.getAvailableSlots(professionalId)) {
                 is Resource.Success -> {
-                    val slots = if (slotRes.data.isEmpty()) getSampleSlots(professionalId) else slotRes.data
-                    _availableSlots.value = Resource.Success(slots)
+                    _availableSlots.value = Resource.Success(slotRes.data)
                 }
-                else -> {
-                    _availableSlots.value = Resource.Success(getSampleSlots(professionalId))
+                is Resource.Error -> {
+                    _availableSlots.value = Resource.Error(slotRes.message)
+                }
+                is Resource.Loading -> {
+                    _availableSlots.value = Resource.Loading
                 }
             }
         }
-    }
-
-    private fun getSampleProfessionals(): List<Professional> {
-        return listOf(
-            Professional(
-                professionalId = "prof_01",
-                name = "Dr. Ananya Sharma",
-                title = "Licensed Clinical Psychologist",
-                qualifications = "M.Phil Clinical Psychology, RCI Registered",
-                specialty = "Anxiety & Stress, Panic Disorders",
-                experienceYears = 8,
-                bio = "Specializes in Cognitive Behavioral Therapy (CBT), panic intervention, and stress regulation. 8+ years experience guiding individuals through severe anxiety and burnout.",
-                languages = listOf("English", "Hindi"),
-                rating = 4.9,
-                reviewCount = 128,
-                isVerified = true,
-                consultationFee = 800.0
-            ),
-            Professional(
-                professionalId = "prof_02",
-                name = "Dr. Rajesh Varma",
-                title = "Senior Consultant Psychiatrist",
-                qualifications = "MD Psychiatry, NIMHANS Fellow",
-                specialty = "Mood Disorders, Clinical Depression",
-                experienceYears = 14,
-                bio = "Extensive experience in clinical depression, mood stabilization, and holistic psychiatric consultations with over 14 years of practice across top institutions.",
-                languages = listOf("English", "Hindi", "Bengali"),
-                rating = 4.8,
-                reviewCount = 210,
-                isVerified = true,
-                consultationFee = 1200.0
-            ),
-            Professional(
-                professionalId = "prof_03",
-                name = "Ms. Priya Mukherjee",
-                title = "Counseling Psychologist & CBT Specialist",
-                qualifications = "M.Sc Counseling Psychology",
-                specialty = "Work Stress, Emotional Regulation",
-                experienceYears = 6,
-                bio = "Compassionate therapist focusing on mindfulness-based cognitive therapy (MBCT), student distress, burnout, and young adult transition support.",
-                languages = listOf("English", "Hindi"),
-                rating = 4.9,
-                reviewCount = 94,
-                isVerified = true,
-                consultationFee = 600.0
-            )
-        )
-    }
-
-    private fun getSampleSlots(professionalId: String): List<Slot> {
-        val now = System.currentTimeMillis()
-        val oneHour = 3600 * 1000L
-        return listOf(
-            Slot(
-                slotId = "slot_${professionalId}_1",
-                professionalId = professionalId,
-                startTime = now + 24 * oneHour, // Tomorrow +0h
-                endTime = now + 24 * oneHour + 45 * 60 * 1000L,
-                isBooked = false
-            ),
-            Slot(
-                slotId = "slot_${professionalId}_2",
-                professionalId = professionalId,
-                startTime = now + 28 * oneHour, // Tomorrow +4h
-                endTime = now + 28 * oneHour + 45 * 60 * 1000L,
-                isBooked = false
-            ),
-            Slot(
-                slotId = "slot_${professionalId}_3",
-                professionalId = professionalId,
-                startTime = now + 48 * oneHour, // Day after
-                endTime = now + 48 * oneHour + 45 * 60 * 1000L,
-                isBooked = false
-            )
-        )
     }
 }

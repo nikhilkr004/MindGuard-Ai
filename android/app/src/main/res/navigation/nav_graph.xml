@@ -5,6 +5,11 @@
     android:id="@+id/nav_graph"
     app:startDestination="@id/splashFragment">
 
+    <!-- Global action for incoming calls from any destination -->
+    <action
+        android:id="@+id/action_global_call"
+        app:destination="@id/callFragment" />
+
     <fragment
         android:id="@+id/splashFragment"
         android:name="com.mindguard.ai.ui.auth.SplashFragment"
@@ -28,6 +33,11 @@
         <action
             android:id="@+id/action_splash_to_home"
             app:destination="@id/homeFragment"
+            app:popUpTo="@id/splashFragment"
+            app:popUpToInclusive="true" />
+        <action
+            android:id="@+id/action_splash_to_professionalHome"
+            app:destination="@id/professionalHomeFragment"
             app:popUpTo="@id/splashFragment"
             app:popUpToInclusive="true" />
     </fragment>
@@ -65,6 +75,11 @@
             app:destination="@id/homeFragment"
             app:popUpTo="@id/loginFragment"
             app:popUpToInclusive="true" />
+        <action
+            android:id="@+id/action_login_to_professionalHome"
+            app:destination="@id/professionalHomeFragment"
+            app:popUpTo="@id/loginFragment"
+            app:popUpToInclusive="true" />
     </fragment>
 
     <fragment
@@ -95,6 +110,11 @@
             app:destination="@id/homeFragment"
             app:popUpTo="@id/consentFragment"
             app:popUpToInclusive="true" />
+        <action
+            android:id="@+id/action_consent_to_professionalHome"
+            app:destination="@id/professionalHomeFragment"
+            app:popUpTo="@id/consentFragment"
+            app:popUpToInclusive="true" />
     </fragment>
 
     <fragment
@@ -123,6 +143,15 @@
         <action
             android:id="@+id/action_home_to_professionals"
             app:destination="@id/professionalsFragment" />
+        <action
+            android:id="@+id/action_home_to_appointments"
+            app:destination="@id/appointmentsFragment" />
+        <action
+            android:id="@+id/action_home_to_profile"
+            app:destination="@id/profileFragment" />
+        <action
+            android:id="@+id/action_home_to_assessmentResult"
+            app:destination="@id/assessmentResultFragment" />
     </fragment>
 
     <fragment
@@ -147,6 +176,12 @@
             app:destination="@id/homeFragment"
             app:popUpTo="@id/homeFragment"
             app:popUpToInclusive="true" />
+        <action
+            android:id="@+id/action_assessmentResult_to_professionals"
+            app:destination="@id/professionalsFragment" />
+        <action
+            android:id="@+id/action_assessmentResult_to_calmingZone"
+            app:destination="@id/calmingZoneFragment" />
     </fragment>
 
     <!-- Phase 5: Calming Zone & Wellbeing Destinations -->
@@ -234,6 +269,95 @@
             app:destination="@id/homeFragment"
             app:popUpTo="@id/homeFragment"
             app:popUpToInclusive="true" />
+        <action
+            android:id="@+id/action_confirmation_to_appointments"
+            app:destination="@id/appointmentsFragment"
+            app:popUpTo="@id/homeFragment" />
+    </fragment>
+
+    <!-- Phase 7: Live Consultation Module (Appointments, Chat & ZegoCloud Call) -->
+    <fragment
+        android:id="@+id/appointmentsFragment"
+        android:name="com.mindguard.ai.ui.consultation.AppointmentsFragment"
+        android:label="My Consultations"
+        tools:layout="@layout/fragment_appointments">
+        <action
+            android:id="@+id/action_appointments_to_consultationRoom"
+            app:destination="@id/consultationRoomFragment" />
+        <action
+            android:id="@+id/action_appointments_to_professionals"
+            app:destination="@id/professionalsFragment" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/consultationRoomFragment"
+        android:name="com.mindguard.ai.ui.consultation.ConsultationRoomFragment"
+        android:label="Consultation Room"
+        tools:layout="@layout/fragment_consultation_room">
+        <action
+            android:id="@+id/action_consultationRoom_to_chat"
+            app:destination="@id/chatFragment" />
+        <action
+            android:id="@+id/action_consultationRoom_to_call"
+            app:destination="@id/callFragment" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/chatFragment"
+        android:name="com.mindguard.ai.ui.chat.ChatFragment"
+        android:label="1-on-1 Consultation Chat"
+        tools:layout="@layout/fragment_chat">
+        <action
+            android:id="@+id/action_chat_to_call"
+            app:destination="@id/callFragment" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/callFragment"
+        android:name="com.mindguard.ai.ui.consultation.CallFragment"
+        android:label="ZegoCloud Teleconsultation"
+        tools:layout="@layout/fragment_call" />
+
+    <!-- User Profile Destination -->
+    <fragment
+        android:id="@+id/profileFragment"
+        android:name="com.mindguard.ai.ui.profile.ProfileFragment"
+        android:label="My Profile"
+        tools:layout="@layout/fragment_profile">
+        <action
+            android:id="@+id/action_profile_to_questionnaire"
+            app:destination="@id/questionnaireFragment" />
+        <action
+            android:id="@+id/action_profile_to_calmingZone"
+            app:destination="@id/calmingZoneFragment" />
+        <action
+            android:id="@+id/action_profile_to_appointments"
+            app:destination="@id/appointmentsFragment" />
+        <action
+            android:id="@+id/action_profile_to_professionals"
+            app:destination="@id/professionalsFragment" />
+        <action
+            android:id="@+id/action_profile_to_login"
+            app:destination="@id/loginFragment"
+            app:popUpTo="@id/nav_graph"
+            app:popUpToInclusive="true" />
+    </fragment>
+
+    <!-- Clinician / Professional Workspace Destination -->
+    <fragment
+        android:id="@+id/professionalHomeFragment"
+        android:name="com.mindguard.ai.ui.professionals.ProfessionalHomeFragment"
+        android:label="Clinician Workspace"
+        tools:layout="@layout/fragment_professional_home">
+        <action
+            android:id="@+id/action_professionalHome_to_appointments"
+            app:destination="@id/appointmentsFragment" />
+        <action
+            android:id="@+id/action_professionalHome_to_consultationRoom"
+            app:destination="@id/consultationRoomFragment" />
+        <action
+            android:id="@+id/action_professionalHome_to_profile"
+            app:destination="@id/profileFragment" />
     </fragment>
 
 </navigation>

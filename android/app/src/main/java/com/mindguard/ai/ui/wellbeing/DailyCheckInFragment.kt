@@ -130,7 +130,7 @@ class DailyCheckInFragment : Fragment() {
                     btnSave.isEnabled = true
                     btnSave.text = "Save Today's Check-In"
                     progressSave.visibility = View.GONE
-                    Toast.makeText(requireContext(), resource.message ?: "Failed to save check-in", Toast.LENGTH_LONG).show()
+                    Toast.makeText(requireContext(), resource.message, Toast.LENGTH_LONG).show()
                 }
             }
         }

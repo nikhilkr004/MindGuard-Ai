@@ -39,6 +39,14 @@ class QuestionnaireFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
+        // Role guard: clinical practitioners do not submit patient self-screenings
+        val authRepo = (requireActivity().application as MindGuardApp).container.authRepository
+        if (!authRepo.isUserLoggedIn) {
+            Toast.makeText(requireContext(), "Please sign in to take an assessment", Toast.LENGTH_SHORT).show()
+            findNavController().navigateUp()
+            return
+        }
+
         setupRecyclerView()
         setupListeners()
         observeViewModel()
@@ -153,12 +161,12 @@ class QuestionnaireFragment : Fragment() {
             putString("KEY_ASSESSMENT_ID", result.assessmentId)
             putString("KEY_RISK_LEVEL", result.riskLevel)
             putFloat("KEY_OVERALL_SCORE", result.overallScore)
-            putFloat("KEY_SCORE_MOOD", result.categoryScores["MOOD"] ?: 0f)
-            putFloat("KEY_SCORE_ANXIETY", result.categoryScores["ANXIETY"] ?: 0f)
-            putFloat("KEY_SCORE_STRESS", result.categoryScores["STRESS"] ?: 0f)
-            putFloat("KEY_SCORE_SLEEP", result.categoryScores["SLEEP"] ?: 0f)
-            putFloat("KEY_SCORE_COGNITIVE", result.categoryScores["COGNITIVE"] ?: 0f)
-            putFloat("KEY_SCORE_SOCIAL", result.categoryScores["SOCIAL"] ?: 0f)
+            putFloat("KEY_SCORE_MOOD", result.categoryScores["mood"] ?: result.categoryScores["MOOD"] ?: 0f)
+            putFloat("KEY_SCORE_ANXIETY", result.categoryScores["anxiety"] ?: result.categoryScores["ANXIETY"] ?: 0f)
+            putFloat("KEY_SCORE_STRESS", result.categoryScores["stress"] ?: result.categoryScores["STRESS"] ?: 0f)
+            putFloat("KEY_SCORE_SLEEP", result.categoryScores["sleep"] ?: result.categoryScores["SLEEP"] ?: 0f)
+            putFloat("KEY_SCORE_COGNITIVE", result.categoryScores["cognitive"] ?: result.categoryScores["COGNITIVE"] ?: 0f)
+            putFloat("KEY_SCORE_SOCIAL", result.categoryScores["social"] ?: result.categoryScores["SOCIAL"] ?: 0f)
         }
         findNavController().navigate(R.id.action_questionnaire_to_assessmentResult, bundle)
     }

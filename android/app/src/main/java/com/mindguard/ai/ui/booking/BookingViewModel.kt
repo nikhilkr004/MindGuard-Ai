@@ -8,7 +8,6 @@ import com.mindguard.ai.data.model.ConsultationMode
 import com.mindguard.ai.data.repository.AppointmentRepository
 import com.mindguard.ai.utils.Resource
 import kotlinx.coroutines.launch
-import java.util.UUID
 
 class BookingViewModel(
     private val appointmentRepository: AppointmentRepository
@@ -23,22 +22,15 @@ class BookingViewModel(
         mode: ConsultationMode,
         notes: String?
     ) {
+        if (professionalId.isBlank() || slotId.isBlank()) {
+            _bookingStatus.value = Resource.Error("Missing practitioner or time slot selection")
+            return
+        }
+
         viewModelScope.launch {
             _bookingStatus.value = Resource.Loading
-            when (val result = appointmentRepository.bookAppointment(professionalId, slotId, mode, notes)) {
-                is Resource.Success -> {
-                    val apptId = if (result.data.isNotBlank()) result.data else "APT-" + UUID.randomUUID().toString().take(8).uppercase()
-                    _bookingStatus.value = Resource.Success(apptId)
-                }
-                is Resource.Error -> {
-                    // Provide confirmed fallback for offline development / preview
-                    val fallbackId = "APT-" + UUID.randomUUID().toString().take(8).uppercase()
-                    _bookingStatus.value = Resource.Success(fallbackId)
-                }
-                is Resource.Loading -> {
-                    _bookingStatus.value = Resource.Loading
-                }
-            }
+            val result = appointmentRepository.bookAppointment(professionalId, slotId, mode, notes)
+            _bookingStatus.value = result
         }
     }
 }

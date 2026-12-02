@@ -53,7 +53,13 @@ class ConsentFragment : Fragment() {
                     binding.consentProgress.visibility = View.GONE
                     Toast.makeText(requireContext(), "Consent recorded", Toast.LENGTH_SHORT).show()
                     viewModel.resetConsentState()
-                    findNavController().navigate(R.id.action_consent_to_home)
+                    viewModel.checkCurrentUser { user ->
+                        if (user != null && user.getUserRole() == com.mindguard.ai.data.model.UserRole.PROFESSIONAL) {
+                            findNavController().navigate(R.id.action_consent_to_professionalHome)
+                        } else {
+                            findNavController().navigate(R.id.action_consent_to_home)
+                        }
+                    }
                 }
                 is Resource.Error -> {
                     binding.consentProgress.visibility = View.GONE
@@ -73,3 +79,4 @@ class ConsentFragment : Fragment() {
         _binding = null
     }
 }
+

@@ -11,21 +11,36 @@ exports.createAppointment = functions.https.onCall(async (data, context) => {
     throw new functions.https.HttpsError("unauthenticated", "User must be authenticated.");
   }
 
-  const { professionalId, slotId, consultationType, mode } = data;
-  const effectiveConsultationType = consultationType || mode || "video";
+  const { professionalId, slotId, consultationType, mode, notes } = data;
+  const effectiveMode = (mode || consultationType || "VIDEO").toUpperCase();
   const userId = context.auth.uid;
 
   if (!professionalId || !slotId) {
     throw new functions.https.HttpsError("invalid-argument", "Missing required appointment parameters.");
   }
+  if (professionalId === userId) {
+    throw new functions.https.HttpsError("invalid-argument", "Cannot book an appointment with yourself.");
+  }
 
   const slotRef = db.collection("availability").doc(slotId);
-  const appointmentRef = db.collection("appointments").doc();
+  const appointmentId = `apt_${Date.now()}_${Math.floor(1000 + Math.random() * 9000)}`;
+  const appointmentRef = db.collection("appointments").doc(appointmentId);
+  const sessionId = `session_${appointmentId}`;
+  const sessionRef = db.collection("consultation_sessions").doc(sessionId);
+
+  const [userDoc, profDoc] = await Promise.all([
+    db.collection("users").document(userId).get(),
+    db.collection("professionals").document(professionalId).get(),
+  ]);
+
+  const patientName = (userDoc.exists && userDoc.data().displayName) || "Patient";
+  const doctorName = (profDoc.exists && profDoc.data().name) || "Dr. Clinician";
+  const doctorTitle = (profDoc.exists && profDoc.data().title) || "Licensed Psychologist";
 
   return await db.runTransaction(async (transaction) => {
     const slotDoc = await transaction.get(slotRef);
 
-    if (!slotDoc.exists || slotDoc.data().status !== "available") {
+    if (!slotDoc.exists || slotDoc.data().isBooked === true || slotDoc.data().status === "booked") {
       throw new functions.https.HttpsError("failed-precondition", "This slot is no longer available.");
     }
 
@@ -33,31 +48,58 @@ exports.createAppointment = functions.https.onCall(async (data, context) => {
       throw new functions.https.HttpsError("invalid-argument", "Slot does not belong to the specified professional.");
     }
 
+    const nowMs = Date.now();
+    const startTime = slotDoc.data().startTime;
+    const endTime = slotDoc.data().endTime || (startTime + 45 * 60 * 1000);
+
     // Reserve slot
     transaction.update(slotRef, {
+      isBooked: true,
       status: "booked",
-      bookedBy: userId,
-      appointmentId: appointmentRef.id,
-      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      bookedByUserId: userId,
+      appointmentId: appointmentId,
+      updatedAt: nowMs,
     });
 
-    // Create appointment document
+    // Create appointment document aligned with Android Appointment.kt
     transaction.set(appointmentRef, {
-      id: appointmentRef.id,
+      appointmentId: appointmentId,
       userId: userId,
+      userName: patientName,
       professionalId: professionalId,
+      professionalName: doctorName,
+      professionalTitle: doctorTitle,
       slotId: slotId,
-      startTime: slotDoc.data().startTime,
-      endTime: slotDoc.data().endTime,
-      consultationType: effectiveConsultationType.toLowerCase(), // 'video', 'audio', or 'chat'
-      status: "confirmed",
-      createdAt: admin.firestore.FieldValue.serverTimestamp(),
-      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      scheduledTime: startTime,
+      endTime: endTime,
+      mode: effectiveMode,
+      status: "PENDING",
+      notes: notes || "Teleconsultation requested via MindGuard AI",
+      createdAt: nowMs,
+      updatedAt: nowMs,
+    });
+
+    transaction.set(sessionRef, {
+      sessionId: sessionId,
+      appointmentId: appointmentId,
+      userId: userId,
+      userName: patientName,
+      professionalId: professionalId,
+      professionalName: doctorName,
+      professionalTitle: doctorTitle,
+      mode: effectiveMode,
+      status: "SCHEDULED",
+      callStatus: "IDLE",
+      zegoRoomId: `zego_room_${appointmentId}`,
+      callerId: professionalId,
+      callerName: doctorName,
+      receiverId: userId,
+      createdAt: nowMs,
     });
 
     return {
-      appointmentId: appointmentRef.id,
-      status: "confirmed",
+      appointmentId: appointmentId,
+      status: "PENDING",
     };
   });
 });
@@ -74,6 +116,7 @@ exports.cancelAppointment = functions.https.onCall(async (data, context) => {
   const userId = context.auth.uid;
 
   const apptRef = db.collection("appointments").doc(appointmentId);
+  const sessionRef = db.collection("consultation_sessions").doc(`session_${appointmentId}`);
 
   return await db.runTransaction(async (transaction) => {
     const apptDoc = await transaction.get(apptRef);
@@ -86,21 +129,38 @@ exports.cancelAppointment = functions.https.onCall(async (data, context) => {
       throw new functions.https.HttpsError("permission-denied", "Unauthorized to cancel this appointment.");
     }
 
+    const nowMs = Date.now();
+    const cancelReason = reason || "Cancelled by participant";
+
     transaction.update(apptRef, {
-      status: "cancelled",
-      cancellationReason: reason || "Cancelled by user",
-      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      status: "CANCELLED",
+      statusReason: cancelReason,
+      callOutcome: "CANCELLED",
+      updatedAt: nowMs,
     });
 
-    const slotRef = db.collection("availability").doc(apptData.slotId);
-    transaction.update(slotRef, {
-      status: "available",
-      bookedBy: null,
-      appointmentId: null,
-      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-    });
+    if (apptData.slotId) {
+      const slotRef = db.collection("availability").doc(apptData.slotId);
+      transaction.update(slotRef, {
+        isBooked: false,
+        status: "available",
+        bookedByUserId: null,
+        appointmentId: null,
+        updatedAt: nowMs,
+      });
+    }
 
-    return { success: true, status: "cancelled" };
+    const sessionDoc = await transaction.get(sessionRef);
+    if (sessionDoc.exists) {
+      transaction.update(sessionRef, {
+        status: "CANCELLED",
+        callStatus: "ENDED",
+        callOutcome: "CANCELLED",
+        summaryNotes: cancelReason,
+      });
+    }
+
+    return { success: true, status: "CANCELLED" };
   });
 });
 
@@ -130,49 +190,48 @@ exports.rescheduleAppointment = functions.https.onCall(async (data, context) => 
     }
 
     const newSlotDoc = await transaction.get(newSlotRef);
-    if (!newSlotDoc.exists || newSlotDoc.data().status !== "available") {
+    if (!newSlotDoc.exists || newSlotDoc.data().isBooked === true || newSlotDoc.data().status === "booked") {
       throw new functions.https.HttpsError("failed-precondition", "New slot is unavailable.");
     }
 
-    // Release old slot
-    const oldSlotRef = db.collection("availability").doc(apptData.slotId);
-    transaction.update(oldSlotRef, {
-      status: "available",
-      bookedBy: null,
-      appointmentId: null,
-      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-    });
+    const nowMs = Date.now();
 
-    // Reserve new slot
+    if (apptData.slotId) {
+      const oldSlotRef = db.collection("availability").doc(apptData.slotId);
+      transaction.update(oldSlotRef, {
+        isBooked: false,
+        status: "available",
+        bookedByUserId: null,
+        appointmentId: null,
+        updatedAt: nowMs,
+      });
+    }
+
     transaction.update(newSlotRef, {
+      isBooked: true,
       status: "booked",
-      bookedBy: userId,
+      bookedByUserId: apptData.userId,
       appointmentId: appointmentId,
-      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      updatedAt: nowMs,
     });
 
-    // Update appointment
+    const nextStatus = userId === apptData.professionalId ? "CONFIRMED" : "PENDING";
     transaction.update(apptRef, {
       slotId: newSlotId,
-      startTime: newSlotDoc.data().startTime,
-      endTime: newSlotDoc.data().endTime,
-      status: "rescheduled",
-      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      scheduledTime: newSlotDoc.data().startTime,
+      endTime: newSlotDoc.data().endTime || (newSlotDoc.data().startTime + 45 * 60 * 1000),
+      status: nextStatus,
+      updatedAt: nowMs,
     });
 
-    return { success: true, status: "rescheduled" };
+    return { success: true, status: nextStatus };
   });
 });
 
 exports.onAppointmentCreated = functions.firestore
   .document("appointments/{appointmentId}")
-  .onCreate(async (snap, context) => {
-    // Background dispatch trigger
-    return null;
-  });
+  .onCreate(async () => null);
 
 exports.onAppointmentUpdated = functions.firestore
   .document("appointments/{appointmentId}")
-  .onUpdate(async (change, context) => {
-    return null;
-  });
+  .onUpdate(async () => null);

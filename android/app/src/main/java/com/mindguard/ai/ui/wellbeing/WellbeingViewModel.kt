@@ -4,9 +4,11 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mindguard.ai.data.model.AssessmentResult
 import com.mindguard.ai.data.model.DailyCheckIn
 import com.mindguard.ai.data.model.DigitalWellbeingMetric
 import com.mindguard.ai.data.model.Recommendation
+import com.mindguard.ai.data.repository.AssessmentRepository
 import com.mindguard.ai.data.repository.AuthRepository
 import com.mindguard.ai.data.repository.WellbeingRepository
 import com.mindguard.ai.utils.Resource
@@ -14,11 +16,15 @@ import kotlinx.coroutines.launch
 
 class WellbeingViewModel(
     private val wellbeingRepository: WellbeingRepository,
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository,
+    private val assessmentRepository: AssessmentRepository? = null
 ) : ViewModel() {
 
     private val _saveCheckInStatus = MutableLiveData<Resource<Unit>>()
     val saveCheckInStatus: LiveData<Resource<Unit>> = _saveCheckInStatus
+
+    private val _latestAssessment = MutableLiveData<AssessmentResult?>()
+    val latestAssessment: LiveData<AssessmentResult?> = _latestAssessment
 
     private val _latestCheckIn = MutableLiveData<DailyCheckIn?>()
     val latestCheckIn: LiveData<DailyCheckIn?> = _latestCheckIn
@@ -44,6 +50,18 @@ class WellbeingViewModel(
         viewModelScope.launch {
             _isLoading.value = true
 
+            // Fetch latest assessment screening result
+            if (assessmentRepository != null) {
+                when (val assessRes = assessmentRepository.getLatestAssessment(userId)) {
+                    is Resource.Success -> {
+                        _latestAssessment.value = assessRes.data
+                    }
+                    else -> {
+                        _latestAssessment.value = null
+                    }
+                }
+            }
+
             // Fetch latest check-in
             when (val checkInRes = wellbeingRepository.getLatestCheckIn(userId)) {
                 is Resource.Success -> {
@@ -57,21 +75,53 @@ class WellbeingViewModel(
             // Fetch digital wellbeing history
             when (val dwRes = wellbeingRepository.getDigitalWellbeingHistory(userId, 1)) {
                 is Resource.Success -> {
-                    val latest = dwRes.data.firstOrNull() ?: generateDefaultDigitalWellbeing(userId)
+                    val latest = dwRes.data.firstOrNull() ?: unrecordedDigitalWellbeing(userId)
                     _digitalWellbeing.value = latest
                 }
                 else -> {
-                    val defaultMetric = generateDefaultDigitalWellbeing(userId)
-                    _digitalWellbeing.value = defaultMetric
+                    _digitalWellbeing.value = unrecordedDigitalWellbeing(userId)
                 }
             }
 
             // Generate personalized recommendations
-            val screenMins = _digitalWellbeing.value?.totalScreenMinutes ?: 240L
-            val recs = wellbeingRepository.getPersonalizedRecommendations(_latestCheckIn.value, screenMins)
+            val screenMins = _digitalWellbeing.value?.totalScreenMinutes ?: 0L
+            val recs = wellbeingRepository.getPersonalizedRecommendations(
+                latestCheckIn = _latestCheckIn.value,
+                latestScreenTimeMinutes = screenMins,
+                latestAssessment = _latestAssessment.value
+            )
             _recommendations.value = recs
 
             _isLoading.value = false
+        }
+    }
+
+    fun syncDeviceDigitalWellbeing(
+        totalScreenMinutes: Long,
+        longestSessionMinutes: Long,
+        lateNightMinutes: Long,
+        unlocksCount: Int,
+        categoryBreakdown: Map<String, Long>
+    ) {
+        val userId = authRepository.currentUserId ?: return
+        val metric = DigitalWellbeingMetric(
+            userId = userId,
+            totalScreenMinutes = totalScreenMinutes,
+            lateNightMinutes = lateNightMinutes,
+            longestSessionMinutes = longestSessionMinutes,
+            unlocksCount = unlocksCount,
+            appCategoryBreakdown = categoryBreakdown,
+            isEstimatedSample = false,
+            timestamp = System.currentTimeMillis()
+        )
+        _digitalWellbeing.value = metric
+        viewModelScope.launch {
+            wellbeingRepository.saveDigitalWellbeing(metric)
+            _recommendations.value = wellbeingRepository.getPersonalizedRecommendations(
+                latestCheckIn = _latestCheckIn.value,
+                latestScreenTimeMinutes = totalScreenMinutes,
+                latestAssessment = _latestAssessment.value
+            )
         }
     }
 
@@ -105,18 +155,15 @@ class WellbeingViewModel(
         }
     }
 
-    private fun generateDefaultDigitalWellbeing(userId: String): DigitalWellbeingMetric {
+    private fun unrecordedDigitalWellbeing(userId: String): DigitalWellbeingMetric {
         return DigitalWellbeingMetric(
             userId = userId,
-            totalScreenMinutes = 342L, // 5h 42m
-            lateNightMinutes = 75L,    // 1h 15m
-            longestSessionMinutes = 130L, // 2h 10m
-            unlocksCount = 48,
-            appCategoryBreakdown = mapOf(
-                "Social & Messaging" to 165L,
-                "Productivity & Education" to 110L,
-                "Entertainment" to 67L
-            ),
+            totalScreenMinutes = 0L,
+            lateNightMinutes = 0L,
+            longestSessionMinutes = 0L,
+            unlocksCount = 0,
+            appCategoryBreakdown = emptyMap(),
+            isEstimatedSample = true,
             timestamp = System.currentTimeMillis()
         )
     }

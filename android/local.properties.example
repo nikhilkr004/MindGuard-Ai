@@ -1,0 +1,6 @@
+# Copy this file to android/local.properties and fill in your local SDK and credentials.
+# android/local.properties is gitignored and must NEVER be committed.
+
+sdk.dir=C\:\\Users\\YOUR_USER\\AppData\\Local\\Android\\Sdk
+zego.appId=0
+zego.appSign=your_zego_app_sign_here

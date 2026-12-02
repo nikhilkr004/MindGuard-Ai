@@ -22,12 +22,12 @@ class DataLayerUnitTest {
             uid = "test_uid_123",
             email = "user@test.com",
             displayName = "Jane Doe",
-            role = UserRole.USER,
+            role = UserRole.USER.name,
             consentAccepted = true
         )
         assertEquals("test_uid_123", user.uid)
         assertEquals("user@test.com", user.email)
-        assertEquals(UserRole.USER, user.role)
+        assertEquals(UserRole.USER, user.getUserRole())
         assertTrue(user.consentAccepted)
     }
 

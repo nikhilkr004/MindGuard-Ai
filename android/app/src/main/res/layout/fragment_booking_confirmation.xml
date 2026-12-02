@@ -2,6 +2,7 @@
 <ScrollView
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:fillViewport="true"
@@ -128,7 +129,7 @@
                         android:id="@+id/tvConfirmedProfName"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Dr. Ananya Sharma"
+                        tools:text="Practitioner"
                         android:textColor="@color/text_primary"
                         android:textSize="13sp"
                         android:textStyle="bold" />
@@ -198,18 +199,33 @@
 
         <!-- Return Home CTA -->
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnReturnHome"
+            android:id="@+id/btnViewAppointments"
             android:layout_width="match_parent"
             android:layout_height="54dp"
             android:layout_marginTop="28dp"
-            android:text="Return to Home Dashboard"
+            android:text="View in My Consultations"
             android:textAllCaps="false"
             android:textColor="@color/text_white"
             android:textSize="16sp"
             android:textStyle="bold"
             app:cornerRadius="16dp"
+            app:icon="@drawable/ic_video"
             android:backgroundTint="@color/primary"
             app:layout_constraintTop_toBottomOf="@+id/cardDetails" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnReturnHome"
+            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="50dp"
+            android:layout_marginTop="12dp"
+            android:text="Return to Home Dashboard"
+            android:textAllCaps="false"
+            android:textColor="@color/text_primary"
+            android:textSize="15sp"
+            app:cornerRadius="16dp"
+            app:strokeColor="@color/card_border"
+            app:layout_constraintTop_toBottomOf="@+id/btnViewAppointments" />
 
     </androidx.constraintlayout.widget.ConstraintLayout>
 </ScrollView>

@@ -99,13 +99,11 @@ class AssessmentResultFragment : Fragment() {
         }
 
         binding.btnBookProfessional.setOnClickListener {
-            // For now, return to home / navigation to professionals in Phase 6
-            findNavController().navigate(R.id.action_assessmentResult_to_home)
+            findNavController().navigate(R.id.action_assessmentResult_to_professionals)
         }
 
         binding.btnGoToCalming.setOnClickListener {
-            // For now, return to home / navigation to Calming Zone in Phase 5
-            findNavController().navigate(R.id.action_assessmentResult_to_home)
+            findNavController().navigate(R.id.action_assessmentResult_to_calmingZone)
         }
     }
 

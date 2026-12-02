@@ -45,11 +45,13 @@ class ProfessionalsAdapter(
         fun bind(prof: Professional) {
             tvName.text = prof.name
             ivVerified.visibility = if (prof.isVerified) View.VISIBLE else View.GONE
-            tvTitle.text = "${prof.title} • ${prof.experienceYears} yrs exp"
-            tvRating.text = "${prof.rating} (${prof.reviewCount})"
+            val verifiedNote = if (prof.isVerified) "Verified" else "Verification Pending"
+            val expPart = if (prof.experienceYears > 0) "${prof.experienceYears} yrs exp" else "New"
+            tvTitle.text = "${prof.title} • $expPart • $verifiedNote"
+            tvRating.text = if (prof.reviewCount > 0) "${prof.rating} (${prof.reviewCount})" else "New"
             tvQualifications.text = "Specialty: ${prof.specialty} • ${prof.qualifications}"
             tvLanguages.text = "🗣 ${prof.languages.joinToString(", ")}"
-            tvFee.text = "₹${prof.consultationFee.toInt()} / session"
+            tvFee.text = if (prof.consultationFee > 0) "₹${prof.consultationFee.toInt()} / session" else "Standard Consult"
 
             val clickListener = View.OnClickListener {
                 onProfessionalClick(prof)

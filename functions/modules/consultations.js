@@ -4,7 +4,7 @@ const admin = require("firebase-admin");
 const db = admin.firestore();
 
 /**
- * Initializes a secure consultation session (JioCloud video/audio or Firestore chat).
+ * Initializes or returns an authorized ZegoCloud consultation session for a confirmed appointment.
  */
 exports.createConsultationSession = functions.https.onCall(async (data, context) => {
   if (!context.auth) {
@@ -28,25 +28,32 @@ exports.createConsultationSession = functions.https.onCall(async (data, context)
     throw new functions.https.HttpsError("permission-denied", "Unauthorized access to this session.");
   }
 
-  const sessionRef = db.collection("consultation_sessions").doc(appointmentId);
+  const sessionId = `session_${appointmentId}`;
+  const zegoRoomId = `zego_room_${appointmentId}`;
+  const sessionRef = db.collection("consultation_sessions").doc(sessionId);
   const sessionDoc = await sessionRef.get();
 
   if (!sessionDoc.exists) {
     await sessionRef.set({
-      id: appointmentId,
+      sessionId: sessionId,
       appointmentId: appointmentId,
-      patientId: apptData.userId,
+      userId: apptData.userId,
+      userName: apptData.userName || "Patient",
       professionalId: apptData.professionalId,
-      consultationType: apptData.consultationType,
-      status: "active",
-      createdAt: admin.firestore.FieldValue.serverTimestamp(),
-      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      professionalName: apptData.professionalName || "Clinician",
+      professionalTitle: apptData.professionalTitle || "Licensed Specialist",
+      mode: apptData.mode || "VIDEO",
+      status: "SCHEDULED",
+      callStatus: "IDLE",
+      zegoRoomId: zegoRoomId,
+      createdAt: Date.now(),
     });
   }
 
   return {
-    sessionId: appointmentId,
-    consultationType: apptData.consultationType,
-    status: "active",
+    sessionId: sessionId,
+    zegoRoomId: zegoRoomId,
+    mode: apptData.mode || "VIDEO",
+    status: sessionDoc.exists ? sessionDoc.data().status : "SCHEDULED",
   };
 });

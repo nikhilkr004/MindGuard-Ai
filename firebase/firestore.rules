@@ -14,35 +14,59 @@ service cloud.firestore {
       return isAuthenticated() && request.auth.token.role == 'admin';
     }
 
-    function isVerifiedProfessional() {
-      return isAuthenticated() && request.auth.token.role == 'professional' && request.auth.token.verified == true;
+    function isSessionParticipant(data) {
+      return data.userId == request.auth.uid ||
+             data.patientId == request.auth.uid ||
+             data.professionalId == request.auth.uid;
     }
 
-    // User Profiles
+    // User Profiles: strict owner privacy, immutable privilege role
     match /users/{userId} {
-      allow read: if isAuthenticated() && (request.auth.uid == userId || isVerifiedProfessional() || isAdmin());
-      allow create: if isAuthenticated() && request.auth.uid == userId;
-      allow update: if isOwner(userId);
-      allow delete: if false; // Soft deletes handled via function/archive
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) &&
+                       request.resource.data.uid == request.auth.uid &&
+                       (request.resource.data.role in ['USER', 'PROFESSIONAL']);
+      allow update: if isOwner(userId) &&
+                       request.resource.data.role == resource.data.role;
+      allow delete: if false;
     }
 
-    // Assessment Records (Strict privacy)
+    // Assessment Records: strict patient ownership
     match /assessments/{assessmentId} {
-      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
-      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+      allow read: if isAuthenticated() && (
+        (resource == null) ||
+        resource.data.userId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isAuthenticated() &&
+                       request.resource.data.userId == request.auth.uid;
       allow update, delete: if false;
     }
 
-    // Daily Wellbeing Check-ins
+    // Daily Wellbeing Check-ins: strict patient ownership
     match /daily_checkins/{checkinId} {
-      allow read, create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
-      allow update, delete: if false;
+      allow read: if isAuthenticated() && (
+        resource == null || resource.data.userId == request.auth.uid || isAdmin()
+      );
+      allow create: if isAuthenticated() &&
+                       request.resource.data.userId == request.auth.uid;
+      allow update: if isAuthenticated() &&
+                       resource.data.userId == request.auth.uid &&
+                       request.resource.data.userId == request.auth.uid;
+      allow delete: if false;
     }
 
-    // Digital Wellbeing & Screen Usage
+    // Digital Wellbeing & Screen Usage: strict patient ownership
     match /digital_wellbeing/{recordId} {
-      allow read, create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
-      allow update, delete: if false;
+      allow read: if isAuthenticated() && (
+        resource == null || resource.data.userId == request.auth.uid || isAdmin()
+      );
+      allow create: if isAuthenticated() &&
+                       request.resource.data.userId == request.auth.uid;
+      allow update: if isAuthenticated() &&
+                       resource.data.userId == request.auth.uid &&
+                       request.resource.data.userId == request.auth.uid;
+      allow delete: if false;
     }
 
     // Questionnaires & Taxonomy
@@ -56,49 +80,104 @@ service cloud.firestore {
       }
     }
 
-    // Professionals Directory
+    // Professionals Directory: authenticated read, owner cannot self-verify
     match /professionals/{professionalId} {
-      allow read: if isAuthenticated() && (resource.data.status == 'verified' || request.auth.uid == professionalId || isAdmin());
-      allow create: if isAuthenticated() && request.auth.uid == professionalId;
-      allow update: if isAuthenticated() && (request.auth.uid == professionalId || isAdmin());
+      allow read: if isAuthenticated();
+      allow create: if isOwner(professionalId) &&
+                       request.resource.data.professionalId == request.auth.uid &&
+                       request.resource.data.isVerified == false;
+      allow update: if isAdmin() || (
+        isOwner(professionalId) &&
+        request.resource.data.professionalId == resource.data.professionalId &&
+        request.resource.data.isVerified == resource.data.isVerified
+      );
       allow delete: if isAdmin();
     }
 
-    // Availability Slots
+    // Availability Slots: doctor owns schedule; patient may only claim/release their own booking
     match /availability/{slotId} {
       allow read: if isAuthenticated();
-      allow create, update, delete: if isAuthenticated() && (request.auth.uid == resource.data.professionalId || isAdmin());
+      allow create: if isAuthenticated() &&
+                       request.resource.data.professionalId == request.auth.uid;
+      allow delete: if isAuthenticated() &&
+                       (resource.data.professionalId == request.auth.uid || isAdmin());
+      allow update: if isAuthenticated() && (
+        isAdmin() ||
+        resource.data.professionalId == request.auth.uid ||
+        (
+          // Patient claiming an unbooked slot
+          resource.data.isBooked == false &&
+          request.resource.data.isBooked == true &&
+          request.resource.data.bookedByUserId == request.auth.uid &&
+          request.resource.data.professionalId == resource.data.professionalId
+        ) ||
+        (
+          // Patient releasing a slot they booked on cancel/reschedule
+          resource.data.isBooked == true &&
+          resource.data.bookedByUserId == request.auth.uid &&
+          request.resource.data.isBooked == false &&
+          request.resource.data.bookedByUserId == null &&
+          request.resource.data.professionalId == resource.data.professionalId
+        )
+      );
     }
 
-    // Appointments (Creation & cancellation restricted to cloud functions or authorized parties)
+    // Appointments: strictly patient + assigned professional
     match /appointments/{appointmentId} {
-      allow read: if isAuthenticated() && (
+      allow get: if isAuthenticated() && (
+        resource == null ||
         resource.data.userId == request.auth.uid ||
         resource.data.professionalId == request.auth.uid ||
         isAdmin()
       );
-      // Writes must occur via trusted Cloud Functions
-      allow write: if false;
-    }
-
-    // Realtime Consultation Chat
-    match /consultation_sessions/{sessionId} {
-      allow read: if isAuthenticated() && (
-        resource.data.patientId == request.auth.uid ||
+      allow list: if isAuthenticated() && (
+        resource.data.userId == request.auth.uid ||
         resource.data.professionalId == request.auth.uid ||
         isAdmin()
       );
-      allow write: if false; // Created by Cloud Functions
+      allow create: if isAuthenticated() &&
+                       request.resource.data.userId == request.auth.uid &&
+                       request.resource.data.professionalId != request.auth.uid &&
+                       request.resource.data.status == 'PENDING';
+      allow update: if isAuthenticated() && (
+        isAdmin() ||
+        (
+          (resource.data.userId == request.auth.uid || resource.data.professionalId == request.auth.uid) &&
+          request.resource.data.userId == resource.data.userId &&
+          request.resource.data.professionalId == resource.data.professionalId &&
+          (
+            request.resource.data.status != 'CONFIRMED' ||
+            resource.data.professionalId == request.auth.uid
+          )
+        )
+      );
+      allow delete: if false;
+    }
+
+    // Realtime Consultation Sessions & Chat Messages
+    match /consultation_sessions/{sessionId} {
+      allow get: if isAuthenticated() && (
+        resource == null || isSessionParticipant(resource.data) || isAdmin()
+      );
+      allow list: if isAuthenticated() && (
+        isSessionParticipant(resource.data) || isAdmin()
+      );
+      allow create: if isAuthenticated() && isSessionParticipant(request.resource.data);
+      allow update: if isAuthenticated() && (
+        isAdmin() || (
+          isSessionParticipant(resource.data) &&
+          request.resource.data.userId == resource.data.userId &&
+          request.resource.data.professionalId == resource.data.professionalId
+        )
+      );
+      allow delete: if false;
 
       match /messages/{messageId} {
-        allow read: if isAuthenticated() && (
-          get(/databases/$(database)/documents/consultation_sessions/$(sessionId)).data.patientId == request.auth.uid ||
-          get(/databases/$(database)/documents/consultation_sessions/$(sessionId)).data.professionalId == request.auth.uid
-        );
-        allow create: if isAuthenticated() && (
-          get(/databases/$(database)/documents/consultation_sessions/$(sessionId)).data.patientId == request.auth.uid ||
-          get(/databases/$(database)/documents/consultation_sessions/$(sessionId)).data.professionalId == request.auth.uid
-        ) && request.resource.data.senderId == request.auth.uid;
+        allow read: if isAuthenticated() &&
+                       isSessionParticipant(get(/databases/$(database)/documents/consultation_sessions/$(sessionId)).data);
+        allow create: if isAuthenticated() &&
+                         isSessionParticipant(get(/databases/$(database)/documents/consultation_sessions/$(sessionId)).data) &&
+                         request.resource.data.senderId == request.auth.uid;
         allow update, delete: if false;
       }
     }

@@ -59,7 +59,11 @@ class LoginFragment : Fragment() {
                     val user = resource.data
                     viewModel.resetAuthState()
                     if (user.consentAccepted) {
-                        findNavController().navigate(R.id.action_login_to_home)
+                        if (user.getUserRole() == com.mindguard.ai.data.model.UserRole.PROFESSIONAL) {
+                            findNavController().navigate(R.id.action_login_to_professionalHome)
+                        } else {
+                            findNavController().navigate(R.id.action_login_to_home)
+                        }
                     } else {
                         findNavController().navigate(R.id.action_login_to_consent)
                     }
